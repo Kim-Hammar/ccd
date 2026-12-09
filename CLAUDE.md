@@ -174,6 +174,7 @@ python examples/run_scenario_ics.py       # ICS
 python examples/scalability.py            # mode-selection time vs graph size
 python examples/inference_scalability.py  # inference time vs dataset size
 python examples/sensitivity.py            # robustness to model misspecification
+python examples/ablation.py               # ablation: CCD without the attack graph / causal model
 python examples/model_validation.py       # falsify the causal graphs against the testbed datasets
 python examples/correlation_matrices.py   # correlation heatmaps of the measured datasets
 python examples/llm_baseline.py           # LLM-operator baseline (needs provider API keys)
