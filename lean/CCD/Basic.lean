@@ -14,4 +14,5 @@ results.
 * `CCD.Functionality` — graphical criterion for essential functionality.
 * `CCD.Algorithm`     — correctness of CCD in the two-layer model.
 * `CCD.Checkable`     — decidable/checkable form of the criteria.
+* `CCD.Robustness`    — robustness of CCD to over-approximated two-layer graphs.
 -/

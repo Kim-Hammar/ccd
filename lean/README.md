@@ -26,11 +26,16 @@ lake build           # build the CCD library
 | `CCD/Functionality.lean`  | The functionality criterion.                                                                     |
 | `CCD/Algorithm.lean`      | Correctness of CCD in the two-layer model.                                                       |
 | `CCD/Checkable.lean`      | Decidable/checkable form of the criteria (runtime bounds in prose).                             |
+| `CCD/Robustness.lean`     | Robustness of CCD to model misspecification (over-approximated two-layer graphs).               |
 
 Coverage note: Prop. 1 (i)/(ii) and the correctness part of Prop. 3 are fully
 machine-checked. Prop. 2 (identifiability of the degraded-mode functionality) follows
 directly from Pearl's do-calculus completeness and is cited, not formalized. The runtime
 bounds of Prop. 1 (iii) and Prop. 3 are documented in prose, with decidability of both
-criteria machine-checked (`CCD/Checkable.lean`).
+criteria machine-checked (`CCD/Checkable.lean`). Prop. 4 (robustness to model
+misspecification) is machine-checked in `CCD/Robustness.lean`: the two graphical criteria
+transfer from an over-approximated two-layer graph to the true system (`ccd_robust`), and
+the true causal model is compatible with the over-approximated causal graph
+(`eval_widen`); the do-calculus step that uses this compatibility is cited, as in Prop. 2.
 
 
