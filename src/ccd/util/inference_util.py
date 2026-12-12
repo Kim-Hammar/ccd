@@ -65,7 +65,7 @@ def policy_phi(policy_weights: Mapping[str, float], do: Mapping[str, float]) -> 
     return sum(w * float(do.get(c, 1)) for c, w in policy_weights.items())
 
 
-def _interventional_samples(
+def interventional_samples(
     scm: gcm.StructuralCausalModel,
     do: Mapping[str, float],
     num_samples: int,
@@ -91,7 +91,7 @@ def estimate_phi(
     weights = weights if weights is not None else _DEFAULT_WEIGHTS
     scm = fit_scm(data, graph, product_functions=product_functions)
     n = num_samples if num_samples is not None else len(data)
-    samples = _interventional_samples(scm, do, n)
+    samples = interventional_samples(scm, do, n)
     return sum(w * float(samples[c].mean()) for c, w in weights.items() if c in samples.columns)
 
 

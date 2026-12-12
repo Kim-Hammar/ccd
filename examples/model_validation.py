@@ -1,5 +1,5 @@
 """
-Validates the causal layer G of the three two-layer models against the testbeds' measured nominal datasets
+Validates the causal layer G of the five two-layer models against their measured nominal datasets
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ import dataclasses
 import json
 import os
 import warnings
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 warnings.filterwarnings("ignore")
 
@@ -23,6 +23,8 @@ from ccd.system.system_model import SystemModel
 from ccd.system.it_testbed_system import ITTestbedSystem
 from ccd.system.five_g_testbed_system import FiveGTestbedSystem
 from ccd.system.ics_testbed_system import IcsTestbedSystem
+from ccd.system.cage_system import CageSystem
+from ccd.system.dsb_system import DsbSystem
 from ccd.util.validation_util import FalsificationResult, augment_context, falsify, load_dataset, observable_columns
 
 disable_progress_bars()
@@ -30,7 +32,7 @@ disable_progress_bars()
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-_METADATA_COLUMNS = {"window", "t_start", "duration", "client_ok_rate", "demand"}
+_METADATA_COLUMNS = {"window", "t_start", "duration", "client_ok_rate", "demand", "phase"}
 _IT_M = 10
 _CACHE = "model_validation_cache.json"
 _VERSION = "lmc-regression-v1"
@@ -46,26 +48,34 @@ class TestbedSpec:
     rename: Dict[str, str]
     n_permutations: int
     context: Optional[str] = None
-    context_child_prefix: str = ""
+    context_child_prefixes: Tuple[str, ...] = ()
 
 
 _TESTBEDS = [
     TestbedSpec("it", "it", "IT system", os.path.join(_REPO_ROOT, "testbeds", "it_system", "data", "dataset.csv"),
                 {}, 100),
     TestbedSpec("5g", "fiveg", "5G RAN", os.path.join(_REPO_ROOT, "testbeds", "5g_ran", "data", "dataset.csv"),
-                {}, 20, context="demand", context_child_prefix="L_"),
+                {}, 20, context="demand", context_child_prefixes=("L_",)),
     TestbedSpec("ics", "ics", "ICS", os.path.join(_REPO_ROOT, "testbeds", "ics", "data", "dataset.csv"),
                 {"G2": "G2c"}, 100),
+    TestbedSpec("cage4", "cage", "CAGE-4", os.path.join(_REPO_ROOT, "testbeds", "cage4", "data", "dataset.csv"),
+                {}, 100, context="phase", context_child_prefixes=("A[", "L[")),
+    TestbedSpec("dsb", "dsb", "DeathStarBench",
+                os.path.join(_REPO_ROOT, "testbeds", "deathstarbench", "data", "dataset_search.csv"), {}, 100),
 ]
 
 
 def build_system(key: str) -> SystemModel:
-    """The testbed ``SystemModel`` whose causal graph G is validated."""
+    """The ``SystemModel`` whose causal graph G is validated."""
     if key == "it":
         return ITTestbedSystem(_IT_M)
     if key == "5g":
         return FiveGTestbedSystem()
-    return IcsTestbedSystem()
+    if key == "ics":
+        return IcsTestbedSystem()
+    if key == "cage4":
+        return CageSystem()
+    return DsbSystem("frontend")
 
 
 def build_graph_and_data(spec: TestbedSpec, data_path: str) -> tuple[nx.DiGraph, pd.DataFrame]:
@@ -80,10 +90,10 @@ def build_graph_and_data(spec: TestbedSpec, data_path: str) -> tuple[nx.DiGraph,
     if missing:
         raise SystemExit(f"{spec.title}: dataset column(s) not in the causal graph: {', '.join(missing)}")
     if spec.context is not None:
-        children = [c for c in columns if c.startswith(spec.context_child_prefix)]
+        children = [c for c in columns if c.startswith(spec.context_child_prefixes)]
         graph = augment_context(graph, spec.context, children)
         columns = columns + [spec.context]
-        print(f"{spec.title}: added context root {spec.context} -> {len(children)} load roots")
+        print(f"{spec.title}: added context root {spec.context} -> {len(children)} variables")
     return graph, data[columns]
 
 
@@ -128,7 +138,7 @@ def results_all(paths: Dict[str, str], permutations: Dict[str, int],
 
 
 def plot(results: Dict[str, FalsificationResult], path: str = "model_validation.png") -> None:
-    fig, axes = plt.subplots(1, 3, figsize=(10.0, 3.2))
+    fig, axes = plt.subplots(1, len(_TESTBEDS), figsize=(3.3 * len(_TESTBEDS), 3.2))
     bar_color = plt.get_cmap("viridis")(0.4)
     for ax, spec in zip(axes, _TESTBEDS):
         r = results[spec.key]
@@ -191,7 +201,7 @@ def write_pgf(results: Dict[str, FalsificationResult], path: str = "model_valida
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Graph falsification of the three testbed causal models against their measured datasets.")
+        description="Graph falsification of the causal models against their measured datasets.")
     for spec in _TESTBEDS:
         parser.add_argument(f"--{spec.macro}-data", default=spec.data_path)
         parser.add_argument(f"--n-permutations-{spec.key}", type=int, default=spec.n_permutations)

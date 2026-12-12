@@ -38,6 +38,7 @@ pip install -e .
 
 ```bash
 python examples/run_scenario_1.py
+python examples/run_scenario_dsb.py
 python examples/scalability.py
 python examples/inference_scalability.py
 python examples/sensitivity.py

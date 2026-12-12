@@ -10,7 +10,7 @@ warnings.filterwarnings("ignore")
 
 import pandas as pd
 from dowhy.gcm.config import disable_progress_bars
-from ccd.ccd import ccd
+from ccd.ccd import ccd, evaluate_intervention, select_intervention
 from ccd.dto.ccd_result import CCDResult
 from ccd.util.graph_util import blocked_exploits
 from ccd.util.inference_util import naive_estimate, policy_phi, split_policy_weights
@@ -85,6 +85,41 @@ def run_ccd_on_data(
     verdict = "FEASIBLE (meets alpha)" if result.feasible else "INFEASIBLE (below alpha)"
     print(f"Result: {verdict}  ->  Phi-hat {'>=' if result.feasible else '<'} alpha")
     return result
+
+
+def run_ccd_on_benchmark(
+    system: SystemModel,
+    data: pd.DataFrame,
+    *,
+    title: str,
+    num_samples: int = 10_000,
+) -> CCDResult:
+    """Run CCD on a benchmark dataset ``data``, in which the operator-controlled variables are switched
+    at random, and print a report. Phi is estimated with the operator-controlled variables outside the
+    selected mode at their nominal value 1. Returns the ``CCDResult``."""
+    print(title)
+    nominal = {x: 1 for x in system.operator_controlled}
+    phi_nominal = evaluate_intervention(system, data, nominal, alpha=0.0, num_samples=num_samples).phi
+    frac = system.alpha_fraction
+    alpha = frac * phi_nominal
+
+    print(f"Nominal functionality   Phi(M)        = {phi_nominal:8.2f}")
+    print(f"Critical level          alpha={frac:g}Phi = {alpha:8.2f}\n")
+
+    u = select_intervention(system)
+    if u is None:
+        print("CCD: no degraded mode satisfies the containment/functionality criteria.")
+        return CCDResult(intervention=None, phi=float("nan"), alpha=alpha, feasible=False)
+
+    ev = evaluate_intervention(system, data, {**nominal, **u.variables}, alpha=alpha, num_samples=num_samples)
+    blocked = sorted(blocked_exploits(system, set(u.variables)))
+    print(f"Selected degraded mode  u = {u}")
+    print(f"  -> blocks {len(blocked)} exploit(s): {', '.join(blocked) if blocked else '-'}\n")
+    print(f"Estimated functionality Phi-hat(M_u)  = {ev.phi:8.2f}  ({ev.phi / phi_nominal:5.1%} of nominal)\n")
+
+    verdict = "FEASIBLE (meets alpha)" if ev.feasible else "INFEASIBLE (below alpha)"
+    print(f"Result: {verdict}  ->  Phi-hat {'>=' if ev.feasible else '<'} alpha")
+    return CCDResult(intervention=u, phi=ev.phi, alpha=alpha, feasible=ev.feasible)
 
 
 def run_scenario(
